@@ -53,19 +53,28 @@ class SegmentMap:
         self.segments: List[Segment] = []
 
     def translate_offset(self, offset: int, round_up: bool) -> Tuple[int, str]:
-        # Scan through segments
-        for segment in self.segments:
-            if offset <= segment.end:
-                if isinstance(segment, MacroSegment):
-                    if round_up:
-                        new_offset = segment.src_end
-                    else:
-                        new_offset = segment.src_start
-                    new_src = segment.src
+        # Binary search for the first segment that ends at or after the offset
+        # Preprocessors append segments in output order, so ends never decrease
+        lo = 0
+        hi = len(self.segments)
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if self.segments[mid].end < offset:
+                lo = mid + 1
+            else:
+                hi = mid
+
+        if lo < len(self.segments):
+            segment = self.segments[lo]
+            if isinstance(segment, MacroSegment):
+                if round_up:
+                    new_offset = segment.src_end
                 else:
-                    new_offset = segment.src_start + (offset - segment.start)
-                    new_src = segment.src
-                break
+                    new_offset = segment.src_start
+                new_src = segment.src
+            else:
+                new_offset = segment.src_start + (offset - segment.start)
+                new_src = segment.src
         else:
             # Reached end without finding a segment
             # Clamp to the end of the last segment
