@@ -112,6 +112,11 @@ class Component:
         # from outside this component's scope.
         self._dyn_assigned_children: Set[str] = set()
 
+        # Cache of child inst_name -> position in children. Created on first lookup.
+        # Not authoritative: children is appended to, sorted, and has entries
+        # replaced in-place, so _get_child_index() verifies and rebuilds as needed.
+        self._child_idx_by_name: Optional[Dict[Optional[str], int]] = None
+
     @property
     def parameters(self) -> List['Parameter']:
         # TODO: Add deprecation warning?
@@ -146,6 +151,9 @@ class Component:
             # to a DPA assignment
             result.children = self.children
 
+        # Each component maintains its own child lookup cache
+        result._child_idx_by_name = None
+
         # Copy by reference.
         result.parent_scope = self.parent_scope
         result._scope_name = self._scope_name
@@ -170,10 +178,41 @@ class Component:
 
 
     def get_child_by_name(self, inst_name: str) -> Optional['Component']:
-        for child in self.children:
-            if child.inst_name == inst_name:
-                return child
-        return None
+        idx = self._get_child_index(inst_name)
+        if idx is None:
+            return None
+        return self.children[idx]
+
+
+    def _get_child_index(self, inst_name: str) -> Optional[int]:
+        """
+        Get the index of the child named inst_name, or None if not found.
+        Sibling names are normally unique. If not, any of the matching
+        children may be returned.
+        """
+        children = self.children
+        idx_by_name = self._child_idx_by_name
+        if idx_by_name is None:
+            idx_by_name = self._child_idx_by_name = {}
+
+        idx = idx_by_name.get(inst_name)
+        if idx is None:
+            # Catch up on children that were appended since the last lookup
+            for i in range(len(idx_by_name), len(children)):
+                idx_by_name.setdefault(children[i].inst_name, i)
+            idx = idx_by_name.get(inst_name)
+            if idx is None and all(child.inst_name != inst_name for child in children):
+                return None
+
+        if idx is not None and idx < len(children) and children[idx].inst_name == inst_name:
+            return idx
+
+        # Cache is stale. Rebuild it
+        idx_by_name = {}
+        for i, child in enumerate(children):
+            idx_by_name.setdefault(child.inst_name, i)
+        self._child_idx_by_name = idx_by_name
+        return idx_by_name.get(inst_name)
 
 
     def get_scope_path(self, scope_separator: str="::") -> Optional[str]:

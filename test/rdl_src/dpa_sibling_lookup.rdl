@@ -1,0 +1,29 @@
+reg r_t {
+    field { hw=rw; we; } f[8] = 0;
+    field {} g[8] = 0;
+};
+
+regfile rf_t {
+    // Declared out of address order so elaboration re-sorts the children
+    r_t r_hi @ 0x10;
+    r_t r_lo @ 0x0;
+    r_t r_mid @ 0x8;
+};
+
+addrmap dpa_sibling_lookup {
+    rf_t rf_a;
+    rf_t rf_b;
+    rf_t rf_c;
+
+    // Several DPAs into siblings through the same intermediate component
+    rf_a.r_hi.f->reset = 3;
+    rf_a.r_lo.f->reset = 1;
+    rf_a.r_mid.f->reset = 2;
+
+    // References are resolved again after elaboration sorted the children
+    rf_a.r_hi.f->next = rf_a.r_lo.g;
+    rf_a.r_lo.f->next = rf_a.r_mid.g;
+
+    // A second lineage through the same register file type
+    rf_c.r_hi.f->reset = 7;
+};
