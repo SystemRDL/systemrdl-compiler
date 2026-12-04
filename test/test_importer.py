@@ -180,6 +180,29 @@ class TestImporter(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Type name has invalid characters: 'illegal.type.name'"):
             i.import_file("asdf")
 
+    def test_child_lookup_after_add_child(self):
+        rdlc = RDLCompiler()
+        i = RDLImporter(rdlc)
+        i.import_file("asdf")
+
+        top = i.create_addrmap_definition("top")
+        reg_t = i.create_reg_definition("reg_t")
+        i.add_child(top, i.instantiate_reg(reg_t, "a", 0))
+        self.assertEqual(top.get_child_by_name("a").inst_name, "a")
+
+        # Children added after a lookup are still found
+        i.add_child(top, i.instantiate_reg(reg_t, "b", 4))
+        self.assertEqual(top.get_child_by_name("b").inst_name, "b")
+        self.assertIsNone(top.get_child_by_name("c"))
+
+        # children is a public list. Lookups still work if it is modified directly
+        top.children[0] = i.instantiate_reg(reg_t, "c", 8)
+        self.assertEqual(top.get_child_by_name("c").inst_name, "c")
+        self.assertIsNone(top.get_child_by_name("a"))
+        del top.children[0]
+        self.assertEqual(top.get_child_by_name("b").inst_name, "b")
+        self.assertIsNone(top.get_child_by_name("c"))
+
 
     def test_importer_types(self):
         rdlc = RDLCompiler()

@@ -640,8 +640,9 @@ class ComponentVisitor(BaseVisitor):
         target_path: str = ""
         for name_token in name_tokens:
             inst_name = get_ID_text(name_token)
+            parent_path = target_path
             target_path += "." + inst_name # yes this result in a leading '.', i don't care
-            child_idx = get_child_comp_index(current_component, inst_name)
+            child_idx = current_component._get_child_index(inst_name)
             if child_idx is None:
                 # Not found!
                 self.msg.fatal(
@@ -663,9 +664,9 @@ class ComponentVisitor(BaseVisitor):
                 # of self.component) since these were just recently instantiated,
                 # and therefore were already copied once for this scope.
                 # Also, it is possible to skip copies if they were already performed in this scope
-                if target_path not in self.dpa_children_list_copied:
+                if parent_path not in self.dpa_children_list_copied:
                     current_component.children = current_component.children.copy()
-                    self.dpa_children_list_copied.add(target_path)
+                    self.dpa_children_list_copied.add(parent_path)
                 if target_path not in self.dpa_children_copied:
                     current_component.children[child_idx] = current_component.children[child_idx]._copy_for_inst({})
                     self.dpa_children_copied.add(target_path)
@@ -1140,9 +1141,3 @@ KW_TO_VISITOR_MAP: Dict[int, Type[ComponentVisitor]] = {
     SystemRDLParser.SIGNAL_kw   : SignalComponentVisitor,
     SystemRDLParser.MEM_kw      : MemComponentVisitor,
 }
-
-def get_child_comp_index(parent: comp.Component, inst_name: str) -> Optional[int]:
-    for i, child in enumerate(parent.children):
-        if child.inst_name == inst_name:
-            return i
-    return None
