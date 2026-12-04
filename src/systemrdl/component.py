@@ -112,10 +112,10 @@ class Component:
         # from outside this component's scope.
         self._dyn_assigned_children: Set[str] = set()
 
-        # Cache of child inst_name -> position in children.
+        # Cache of child inst_name -> position in children. Created on first lookup.
         # Not authoritative: children is appended to, sorted, and has entries
         # replaced in-place, so _get_child_index() verifies and rebuilds as needed.
-        self._child_idx_by_name: Dict[Optional[str], int] = {}
+        self._child_idx_by_name: Optional[Dict[Optional[str], int]] = None
 
     @property
     def parameters(self) -> List['Parameter']:
@@ -152,7 +152,7 @@ class Component:
             result.children = self.children
 
         # Each component maintains its own child lookup cache
-        result._child_idx_by_name = {}
+        result._child_idx_by_name = None
 
         # Copy by reference.
         result.parent_scope = self.parent_scope
@@ -192,6 +192,8 @@ class Component:
         """
         children = self.children
         idx_by_name = self._child_idx_by_name
+        if idx_by_name is None:
+            idx_by_name = self._child_idx_by_name = {}
 
         idx = idx_by_name.get(inst_name)
         if idx is None:
