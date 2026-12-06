@@ -1,6 +1,7 @@
 import re
 import gc
-from typing import Type, Any, List, Dict, Optional, Iterable, TYPE_CHECKING
+from contextlib import contextmanager
+from typing import Type, Any, List, Dict, Optional, Iterable, Iterator, TYPE_CHECKING
 
 from antlr4 import InputStream
 
@@ -24,6 +25,24 @@ from . import preprocessor
 if TYPE_CHECKING:
     from .rdltypes.typing import RDLValue
     from .udp import UDPDefinition
+
+
+@contextmanager
+def _gc_paused() -> Iterator[None]:
+    """
+    Pause the cyclic GC for the duration of the context.
+
+    Compilation and elaboration allocate many objects but hardly any become
+    cyclic garbage before they finish.
+    Pausing the cyclic GC avoids repeated, mostly pointless collections.
+    """
+    gc_was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        yield
+    finally:
+        if gc_was_enabled:
+            gc.enable()
 
 
 class FileInfo:
@@ -239,27 +258,33 @@ class RDLCompiler:
         if incl_search_paths is None:
             incl_search_paths = []
 
-        input_stream, included_files = preprocessor.preprocess_file(self.env, path, incl_search_paths, defines)
+        with _gc_paused():
+            input_stream, included_files = preprocessor.preprocess_file(self.env, path, incl_search_paths, defines)
 
-        # Run Antlr parser on input
-        parsed_tree = sa_systemrdl.parse(
-            input_stream,
-            "root",
-            messages.RdlSaErrorListener(self.msg)
-        )
+            try:
+                # Run Antlr parser on input
+                parsed_tree = sa_systemrdl.parse(
+                    input_stream,
+                    "root",
+                    messages.RdlSaErrorListener(self.msg)
+                )
 
-        if self.msg.had_error:
-            self.msg.fatal("Parse aborted due to previous errors")
+                if self.msg.had_error:
+                    self.msg.fatal("Parse aborted due to previous errors")
 
-        # Traverse parse tree with RootVisitor
-        self.visitor.visit(parsed_tree)
+                # Traverse parse tree with RootVisitor
+                self.visitor.visit(parsed_tree)
 
-        # Reset default property assignments from namespace.
-        # They should not be shared between files since that would be confusing.
-        self.namespace.default_property_ns_stack = [{}]
+                # Reset default property assignments from namespace.
+                # They should not be shared between files since that would be confusing.
+                self.namespace.default_property_ns_stack = [{}]
 
-        if self.msg.had_error:
-            self.msg.fatal("Compile aborted due to previous errors")
+                if self.msg.had_error:
+                    self.msg.fatal("Compile aborted due to previous errors")
+            finally:
+                # Drop the parse tree while the GC is still paused. Otherwise it
+                # survives the GC resuming, and dead trees of consecutive files pile up.
+                parsed_tree = None
 
         return FileInfo(input_stream.strdata, included_files)
 
@@ -331,11 +356,7 @@ class RDLCompiler:
             else:
                 self.msg.fatal("Could not find any 'addrmap' components to elaborate")
 
-        # Elaboration allocates many objects but hardly any are cyclic.
-        # Pausing the cyclic GC avoids repeated, mostly pointless collections.
-        gc_was_enabled = gc.isenabled()
-        gc.disable()
-        try:
+        with _gc_paused():
             # Create design instance
             root_node = self._elab_create_root_inst(top_def, inst_name, top_def_name, parameters)
 
@@ -347,9 +368,6 @@ class RDLCompiler:
 
             if self.msg.had_error:
                 self.msg.fatal("Elaborate aborted due to previous errors")
-        finally:
-            if gc_was_enabled:
-                gc.enable()
 
         return root_node
 
