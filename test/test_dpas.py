@@ -256,3 +256,36 @@ class TestDPAs(RDLSourceTestCase):
             with self.subTest(path):
                 if not isinstance(node, FieldNode):
                     self.assertEqual(node.type_name, expected_type_name[path])
+
+    def test_dpas_and_refs_into_reordered_siblings(self):
+        top = self.compile(
+            ["rdl_src/dpa_sibling_lookup.rdl"],
+            "dpa_sibling_lookup"
+        )
+
+        rf_a = top.find_by_path("dpa_sibling_lookup.rf_a")
+        self.assertEqual([child.inst_name for child in rf_a.children()], ["r_lo", "r_mid", "r_hi"])
+
+        self.assertEqual(top.find_by_path("dpa_sibling_lookup.rf_a.r_lo.f").get_property("reset"), 1)
+        self.assertEqual(top.find_by_path("dpa_sibling_lookup.rf_a.r_mid.f").get_property("reset"), 2)
+        self.assertEqual(top.find_by_path("dpa_sibling_lookup.rf_a.r_hi.f").get_property("reset"), 3)
+        self.assertEqual(
+            top.find_by_path("dpa_sibling_lookup.rf_a.r_hi.f").get_property("next").get_path(),
+            "dpa_sibling_lookup.rf_a.r_lo.g"
+        )
+        self.assertEqual(
+            top.find_by_path("dpa_sibling_lookup.rf_a.r_lo.f").get_property("next").get_path(),
+            "dpa_sibling_lookup.rf_a.r_mid.g"
+        )
+
+        # rf_c is a separate lineage. Only its own DPA applies to it
+        self.assertEqual(top.find_by_path("dpa_sibling_lookup.rf_c.r_hi.f").get_property("reset"), 7)
+        self.assertEqual(top.find_by_path("dpa_sibling_lookup.rf_c.r_lo.f").get_property("reset"), 0)
+        self.assertEqual(top.find_by_path("dpa_sibling_lookup.rf_c.r_mid.f").get_property("reset"), 0)
+
+        # rf_b shares the definition but is not affected by the DPAs into rf_a or rf_c
+        for reg_name in ("r_lo", "r_mid", "r_hi"):
+            field = top.find_by_path(f"dpa_sibling_lookup.rf_b.{reg_name}.f")
+            with self.subTest(reg_name):
+                self.assertEqual(field.get_property("reset"), 0)
+                self.assertIsNone(field.get_property("next"))
