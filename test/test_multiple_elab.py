@@ -42,6 +42,7 @@ class TestMultipleElab(unittest.TestCase):
         self.assertEqual(inst1_root.top, inst1_root.get_child_by_name("inst1"))
 
         self.assertListEqual(inst2_root.children(), [inst2_root.top])
+        self.assertIsNone(inst2_root.get_child_by_name("inst1"))
         self.assertEqual(inst2_root.top, inst2_root.get_child_by_name("inst2"))
 
     def test_multi_elab_params(self):
