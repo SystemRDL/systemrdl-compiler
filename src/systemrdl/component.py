@@ -1,6 +1,6 @@
 import operator
 import functools
-from copy import deepcopy, copy
+from copy import copy
 from collections import OrderedDict
 from typing import Optional, List, Dict, TYPE_CHECKING, Any, Union, Set
 
@@ -433,7 +433,8 @@ class Reg(AddressableComponent):
         result._alias_names = copy(self._alias_names)
         result.overlaps_with_names = copy(self.overlaps_with_names)
         result.is_alias = self.is_alias
-        result.alias_primary_inst = deepcopy(self.alias_primary_inst, memo)
+        # Copy by reference. Elaboration re-resolves it to the elaborated sibling
+        result.alias_primary_inst = self.alias_primary_inst
         return result
 
 class Regfile(AddressableComponent):
