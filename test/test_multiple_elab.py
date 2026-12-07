@@ -123,3 +123,43 @@ class TestMultipleElab(unittest.TestCase):
         self.assertEqual(top_a_root.top.find_by_path("myreg.f").get_property("desc"), "field a")
         self.assertEqual(top_b_root.top.find_by_path("myreg").get_property("desc"), "reg b")
         self.assertEqual(top_b_root.top.find_by_path("myreg.f").get_property("desc"), "field b")
+
+    def test_repeat_elab_is_stable(self):
+        rdlc = RDLCompiler(message_printer=TestPrinter())
+        rdlc.compile_file(os.path.join(this_dir, "rdl_src/nested_dpa.rdl"))
+
+        def get_info(root):
+            return [
+                (node.get_path(), node.type_name, sorted(node.property_src_ref))
+                for node in root.descendants()
+            ]
+
+        # Elaborated instances share source refs and DPA bookkeeping with their
+        # definition. Elaborating again shall not see changes from a prior one
+        first_root = rdlc.elaborate("e")
+        first = get_info(first_root)
+        self.assertEqual(get_info(rdlc.elaborate("e")), first)
+        self.assertEqual(get_info(first_root), first)
+
+        # Only explicitly assigned properties have a source reference
+        self.assertEqual(sorted(first_root.find_by_path("e.d2.c2.b2.a2").property_src_ref), ["desc"])
+        self.assertEqual(sorted(first_root.find_by_path("e.d2.c2.b2.a2.f").property_src_ref), [])
+        self.assertEqual(sorted(first_root.find_by_path("e.d2.c2.b2").property_src_ref), [])
+
+    def test_compile_after_elab(self):
+        rdlc = RDLCompiler(message_printer=TestPrinter())
+        rdlc.compile_file(os.path.join(this_dir, "rdl_src/references_direct_lhs.rdl"))
+        sig1 = rdlc.elaborate("top").get_child_by_name("glbl_sig")
+        self.assertEqual(sig1.property_src_ref["activehigh"].line, 7)
+
+        # A file compiled later assigns to the root-level signal from the root scope
+        rdlc.compile_file(os.path.join(this_dir, "rdl_src/incdir/root_signal_dpa.rdl"))
+        sig2 = rdlc.elaborate("top").get_child_by_name("glbl_sig")
+        self.assertEqual(sig2.get_property("desc"), "assigned by a file that was compiled later")
+        self.assertEqual(sig2.property_src_ref["activehigh"].line, 2)
+
+        # ... which does not affect the design that was elaborated before it
+        self.assertIsNone(sig1.get_property("desc"))
+        self.assertEqual(sig1.type_name, "glbl_sig")
+        self.assertEqual(sig1.property_src_ref["activehigh"].line, 7)
+        self.assertNotIn("desc", sig1.property_src_ref)

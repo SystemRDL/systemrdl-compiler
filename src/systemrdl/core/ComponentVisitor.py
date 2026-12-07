@@ -713,7 +713,9 @@ class ComponentVisitor(BaseVisitor):
         assigned_props.add(prop_name)
         if rule.mutex_group is not None:
             assigned_mutex_bins[rule.mutex_group] = prop_name
-        current_component._dyn_assigned_props.add(prop_name)
+        if prop_name not in current_component._dyn_assigned_props:
+            # Elaborated instances may share this set. Replace it instead of modifying it
+            current_component._dyn_assigned_props = current_component._dyn_assigned_props | {prop_name}
         self.assigned_properties_dynamic[target_path] = (assigned_props, assigned_mutex_bins)
 
     def visitInstance_ref(self, ctx: SystemRDLParser.Instance_refContext) -> List['CommonToken']:

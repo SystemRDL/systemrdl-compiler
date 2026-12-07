@@ -1,0 +1,3 @@
+// Compiled after a file that declares the root-level signal 'glbl_sig'
+glbl_sig->activehigh = true;
+glbl_sig->desc = "assigned by a file that was compiled later";

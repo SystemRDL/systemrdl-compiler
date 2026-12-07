@@ -859,6 +859,8 @@ class Node:
         """
         :ref:`api_src_ref` for each explicit property assignment (if available)
 
+        The dictionary may be shared with other nodes. Do not modify it.
+
         .. versionadded:: 1.30
         """
         return self.inst.property_src_ref

@@ -131,17 +131,27 @@ class Component:
         for name, param in self.parameters_dict.items():
             result.parameters_dict[name] = copy(param)
 
-        # Shallow-copy the dicts to ensure they remain distinct
+        # Shallow-copy the dict to ensure it remains distinct
         result.properties = self.properties.copy()
-        result.property_src_ref = self.property_src_ref.copy()
-        result._dyn_assigned_props = copy(self._dyn_assigned_props)
-        result._dyn_assigned_children = copy(self._dyn_assigned_children)
 
         if recursive:
+            # Elaboration copy. Elaboration never writes property source refs
+            # or DPA bookkeeping. Compilation replaces property_src_ref and
+            # _dyn_assigned_props instead of modifying them, and only modifies
+            # _dyn_assigned_children of compile-time copies. Share all three
+            result.property_src_ref = self.property_src_ref
+            result._dyn_assigned_props = self._dyn_assigned_props
+            result._dyn_assigned_children = self._dyn_assigned_children
+
             # Recurse this special copy method for children
             result.children = [child._copy_for_inst(memo, recursive=True) for child in self.children]
         else:
-            # ... Otherwise, optimistically skip the copy during compilation.
+            # Compile-time copy. Distinct containers that DPAs may modify
+            result.property_src_ref = self.property_src_ref.copy()
+            result._dyn_assigned_props = copy(self._dyn_assigned_props)
+            result._dyn_assigned_children = copy(self._dyn_assigned_children)
+
+            # ... Optimistically skip the copy of children during compilation.
             # Copy the list and individual children later, only if needed due
             # to a DPA assignment
             result.children = self.children
