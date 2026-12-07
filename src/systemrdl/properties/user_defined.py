@@ -69,7 +69,8 @@ class UserProperty(PropertyRule):
                 # Circumvent the usual assignment function to avoid some pesky validation
                 comp_def.properties[self.get_name()] = rdltypes.NoValue
                 if src_ref is not None:
-                    comp_def.property_src_ref[self.get_name()] = src_ref
+                    # Elaborated instances may share this dict. Replace it instead of modifying it
+                    comp_def.property_src_ref = {**comp_def.property_src_ref, self.get_name(): src_ref}
 
                 return
 
