@@ -135,3 +135,22 @@ class TestAliases(RDLSourceTestCase):
 
         self.assertTrue(primary_x.implements_storage)
         self.assertFalse(alias1_x.implements_storage)
+
+    def test_dpa_through_regfile(self):
+        top = self.compile(
+            ["rdl_src/alias_dpa.rdl"],
+            "alias_dpa"
+        ).top
+
+        for rf_name in ("rf_none", "rf_prim", "rf_prim_field", "rf_al", "rf_al_field"):
+            rf = top.get_child_by_name(rf_name)
+            for prim_name, alias_name in (("prim", "al"), ("ext_prim", "ext_al")):
+                with self.subTest(rf=rf_name, alias=alias_name):
+                    primary = rf.get_child_by_name(prim_name)
+                    alias = rf.get_child_by_name(alias_name)
+
+                    # Each alias is linked to the primary in its own regfile
+                    self.assertEqual([r.get_path() for r in primary.aliases()], [alias.get_path()])
+                    self.assertEqual(alias.alias_primary.get_path(), primary.get_path())
+                    self.assertIs(alias.inst.alias_primary_inst, primary.inst)
+                    self.assertEqual(alias.external, primary.external)

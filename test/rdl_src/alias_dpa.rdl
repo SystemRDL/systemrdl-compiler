@@ -1,0 +1,28 @@
+reg alias_dpa_reg_t {
+    field { sw = rw; hw = r; } f[8] = 0;
+};
+
+regfile alias_dpa_rf_t {
+    alias_dpa_reg_t prim @ 0x0;
+    alias prim alias_dpa_reg_t al @ 0x4;
+
+    external alias_dpa_reg_t ext_prim @ 0x8;
+    alias ext_prim alias_dpa_reg_t ext_al @ 0xC;
+};
+
+addrmap alias_dpa {
+    alias_dpa_rf_t rf_none;
+    alias_dpa_rf_t rf_prim;
+    alias_dpa_rf_t rf_prim_field;
+    alias_dpa_rf_t rf_al;
+    alias_dpa_rf_t rf_al_field;
+
+    // Each DPA through the regfile gives that lineage its own copy of the
+    // primary or the alias
+    rf_prim.prim->name = "x";
+    rf_prim.ext_prim->name = "x";
+    rf_prim_field.prim.f->desc = "x";
+    rf_al.al->name = "x";
+    rf_al.ext_al->name = "x";
+    rf_al_field.al.f->desc = "x";
+};
