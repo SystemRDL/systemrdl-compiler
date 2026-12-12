@@ -1,0 +1,46 @@
+reg ro64_t {
+    regwidth = 64;
+    field { sw = r; hw = w; } data_value[63:0];
+};
+
+reg wo32_t {
+    field { sw = w; hw = r; } data_value[31:0];
+};
+
+reg rw32_t {
+    field { sw = rw; hw = r; } data_value[31:0];
+};
+
+addrmap wide_first {
+    ro64_t wide @ 0x0;
+    wo32_t narrow @ 0x0;
+};
+
+addrmap wide_last {
+    wo32_t narrow @ 0x0;
+    ro64_t wide @ 0x0;
+};
+
+addrmap nested {
+    wide_first group_inst;
+    rw32_t next_reg;
+};
+
+addrmap array_top {
+    wide_first groups[2];
+};
+
+regfile overlay_rf {
+    ro64_t wide @ 0x0;
+    wo32_t narrow @ 0x0;
+};
+
+addrmap nested_rf {
+    overlay_rf group_inst;
+    rw32_t next_reg;
+};
+
+addrmap parameterized #(longint unsigned OFFSET = 8) {
+    wide_first group_inst @ OFFSET;
+    rw32_t next_reg;
+};

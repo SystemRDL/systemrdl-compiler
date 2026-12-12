@@ -537,6 +537,18 @@ class StructuralPlacementListener(walker.RDLListener):
                 return inst.addr_offset
         node.inst.children.sort(key=get_child_sort_key)
 
+        if not is_bridge:
+            # Read-only and write-only registers can share a start address.
+            # The last child in offset order need not reach furthest.
+            node.inst.elaborated_group_size = max(
+                (
+                    child.raw_address_offset + child.total_size
+                    for child in node.children(skip_not_present=False)
+                    if isinstance(child, AddressableNode)
+                ),
+                default=0,
+            )
+
 #-------------------------------------------------------------------------------
 class LateElabListener(walker.RDLListener):
     """
