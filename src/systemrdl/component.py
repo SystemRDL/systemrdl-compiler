@@ -248,6 +248,10 @@ class AddressableComponent(Component):
     """
     original_def: Optional['AddressableComponent']
 
+    # Per-instance once an addrmap/regfile's child addresses are resolved.
+    # Fresh copies use the unset class default until their own layout resolves.
+    elaborated_group_size: Optional[int] = None
+
     def __init__(self) -> None:
         super().__init__()
         #------------------------------

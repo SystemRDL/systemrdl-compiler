@@ -2762,6 +2762,9 @@ def get_group_node_size(node: Union[AddrmapNode, RegfileNode]) -> int:
     """
     Shared getter for AddrmapNode and RegfileNode's "size" property
     """
+    if node.inst.elaborated_group_size is not None:
+        return node.inst.elaborated_group_size
+
     # addrmap/regfile is guaranteed to have an addressable child.
     if not node.inst.children:
         return 0

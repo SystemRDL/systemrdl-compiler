@@ -1,0 +1,4 @@
+addrmap illegal_overlap {
+    wide_first group_inst @ 0x0;
+    rw32_t next_reg @ 0x4;
+};
